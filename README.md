@@ -3,7 +3,7 @@
 Code, data and run outputs for the HW3 mini-thesis *Structured RAG for Bounded Research Libraries:
 Clause- and Section-Role-Aware Retrieval over Full-Text PDFs* (TING-YEN, CHU, National Central University).
 The compiled paper is [`paper/main.pdf`](paper/main.pdf); its LaTeX source is in [`paper/`](paper/).
-The video presentation is at <https://youtu.be/KYR8RZaYjME>.
+The video presentation is at <https://youtu.be/8_t1JlPFuPA>.
 
 ## Layout
 
