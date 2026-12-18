@@ -14,6 +14,7 @@ The compiled paper is [`paper/main.pdf`](paper/main.pdf); its LaTeX source is in
 | `runs/` | The original per-question run outputs the paper reports (chunk text removed, everything else kept) |
 | `data/` | The question sets with their silver evidence labels (PaperLib-100, PaperLib-200, mixed corpus, answer subset) |
 | `library/` | The library definitions: arXiv metadata of the 100 / 200 papers, PDF URLs and SHA-256 hashes |
+| `AI_USAGE_REFLECTION.md` | How AI tools were used, where they helped and where they fell short |
 | `src/` | Retrieval code, library compiler, benchmark builder, evaluation and evidence-selection scripts |
 
 ## 1. Regenerate the paper's numbers, tables and figures (about 10 seconds)
