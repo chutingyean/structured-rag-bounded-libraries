@@ -1,0 +1,13 @@
+{
+  "rows": 40,
+  "model": "gpt-5.5",
+  "wire_api": "responses",
+  "original_claims": 60,
+  "final_claims": 42,
+  "kept": 30,
+  "rewritten": 12,
+  "rejected": 18,
+  "avg_final_claims": 1.05,
+  "avg_quotes": 1.05,
+  "audit_csv": "results_fullpdf_convergence_final\\confidence_gated_dynamic_answer_packing_v3\\citation_id_selector_v2_claim_guard_gpt55\\claim_guarded_audit_scaffold.csv"
+}

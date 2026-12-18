@@ -1,0 +1,35 @@
+{
+  "rows": 42,
+  "models": [
+    "gpt-5.5",
+    "gpt-5.4",
+    "gemini:gemini-3.1-pro-preview"
+  ],
+  "failures": 0,
+  "status": "valid",
+  "claim_supported_rate": 0.7857142857142857,
+  "quote_relevant_rate": 0.6904761904761905,
+  "section_role_match_rate": 0.5,
+  "avg_confidence": 0.6525404761904762,
+  "avg_claim_agreement": 0.7460571428571429,
+  "by_query_type": {
+    "fullpdf_single_section": {
+      "rows": 7,
+      "claim_supported_rate": 0.5714285714285714,
+      "quote_relevant_rate": 0.5714285714285714,
+      "section_role_match_rate": 0.5714285714285714
+    },
+    "fullpdf_metadata_section_navigation": {
+      "rows": 7,
+      "claim_supported_rate": 1.0,
+      "quote_relevant_rate": 0.8571428571428571,
+      "section_role_match_rate": 0.5714285714285714
+    },
+    "fullpdf_multi_section_comparison": {
+      "rows": 28,
+      "claim_supported_rate": 0.7857142857142857,
+      "quote_relevant_rate": 0.6785714285714286,
+      "section_role_match_rate": 0.4642857142857143
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "hybrid": {
+    "rows": 40,
+    "groups": 54,
+    "source_span_group_recall": 0.6111111111111112,
+    "source_span_all_groups_hit_rate": 0.525,
+    "silver_sentence_group_recall": 0.0,
+    "silver_sentence_all_groups_hit_rate": 0.0,
+    "avg_quotes": 6.75,
+    "avg_claims": 1.35
+  },
+  "research_graph_deeper_role_read": {
+    "rows": 40,
+    "groups": 54,
+    "source_span_group_recall": 1.0,
+    "source_span_all_groups_hit_rate": 1.0,
+    "silver_sentence_group_recall": 0.12962962962962962,
+    "silver_sentence_all_groups_hit_rate": 0.1,
+    "avg_quotes": 6.275,
+    "avg_claims": 1.35
+  }
+}

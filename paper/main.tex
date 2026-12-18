@@ -1,0 +1,232 @@
+\documentclass{article}
+\usepackage{arxiv} % arXiv preprint template (Overleaf "Style and Template for Preprints")
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{amsfonts}
+\usepackage{microtype}
+\usepackage{natbib}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit}
+\renewcommand{\shorttitle}{Structured RAG for Bounded Research Libraries}
+
+\title{Structured RAG for Bounded Research Libraries:\\
+Clause- and Section-Role-Aware Retrieval over Full-Text PDFs}
+
+\author{TING-YEN, CHU\\
+National Central University\\
+\texttt{115522129\char64 g.ncu.edu.tw}}
+
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Researchers often query a bounded library: the one or two hundred papers collected for a project. Questions over such a library name specific papers (by folder, title cues, author or year) and ask for a specific kind of evidence, such as the method of one paper and the results of another. Flat retrieval-augmented generation scores every chunk of every paper against the whole question and ignores both kinds of structure. We compile the library into a catalog of documents, sections and source spans, and retrieve in three steps: route each clause of the question to its paper with catalog cues, infer the section role it asks for, and read that paper locally in role order, with a read depth set by routing confidence.
+On two libraries of 100 and 200 arXiv papers, the full method raises Recall@20 from 0.39 to 0.85 and from 0.38 to 0.88 over a flat hybrid retriever, while the number of candidate chunks it may score falls from 5875 to 1145 and from 12004 to 1182.
+It also completes far more questions than local PageIndex-style and RAPTOR-style tree retrievers built over the same catalog. An ablation shows that most of the gain comes from parsing the question into per-paper clauses with explicit section roles, not from shrinking the search scope alone. The gain carries over to source-span evidence selection and to a second corpus that mixes papers with notes. All retrieval steps are deterministic and use no language model at query time. The benchmark labels are automatically extracted silver labels, and the method was developed on the same questions it is evaluated on; we discuss both limitations.
+\end{abstract}
+
+\section{Introduction}
+
+Retrieval-augmented generation (RAG)~\citep{lewis2020rag} is usually framed as search over an open or very large corpus. Much research work happens in a different setting: a researcher, a lab or a course project keeps a bounded library of papers, usually tens to a few hundred PDFs, organised by topic and year. Questions asked of such a library are rarely open-ended. A typical question names one or two papers through partial cues (the folder they sit in, words from the title, the first author, the year) and asks for a particular part of each paper: ``the method of the first paper and the experimental results of the second''.
+
+A flat retriever handles this question poorly for two reasons. First, it scores every chunk of every paper against the whole question, so cues meant for the first paper are mixed with cues meant for the second, and the chunks of the two papers compete for the same top-$k$ slots. Second, it does not know which section of a paper is wanted: the abstract and introduction of a paper usually share the most words with any question about it, so method and results paragraphs deep in the PDF lose to them. Agentic retrieval~\citep{du2026arag} can recover from both problems by repeatedly inspecting files, but it spends model calls and latency on navigation that the library's own structure could make unnecessary.
+
+We study whether making this structure explicit is enough. We compile a bounded library into a catalog (paper identifiers, folder path, category, year, authors, sections and source spans) and retrieve in three steps. The question is split into per-paper clauses; each clause is routed to its paper with catalog cues; the section role each clause asks for is inferred; and the routed paper is read locally with its chunks reordered toward that role. The number of papers read per clause and the depth of each read are set by the router's confidence margin.
+
+Our research question is narrow: \emph{on a bounded library of full-text PDFs, does clause- and section-role-aware structured retrieval recover more body-section evidence than flat hybrid retrieval, and which components account for the difference?} The contributions are:
+\begin{itemize}
+  \item a deterministic structured retrieval method for bounded research libraries, built from catalog routing, clause parsing, section-role inference and confidence-gated local reading (Section~\ref{sec:method});
+  \item a full-PDF benchmark on two libraries of 100 and 200 arXiv papers whose evidence labels come from PDF body sections rather than abstracts (Section~\ref{sec:bench});
+  \item an evaluation with paired tests over questions, an ablation that separates the components, an error analysis that separates routing from reading errors, a transfer test to source-span evidence selection and to a mixed corpus, and a smaller answer-level study (Section~\ref{sec:exp}).
+\end{itemize}
+
+\section{Related Work}
+
+\paragraph{Flat retrieval.} Sparse retrieval with BM25~\citep{robertson2009bm25}, dense retrieval and their combination through reciprocal rank fusion~\citep{cormack2009rrf} are the default first stage of RAG pipelines~\citep{lewis2020rag}. They treat the corpus as an unordered set of chunks. Filtered vector search~\citep{amanbayev2026filteredann} adds metadata predicates, but the filter must be given; deciding which filter a natural-language question implies is the problem we address.
+
+\paragraph{Structured and hierarchical retrieval.} RAPTOR~\citep{sarthi2024raptor} builds a tree of recursive summaries and retrieves across its levels. GraphRAG~\citep{edge2024graphrag} builds an entity graph and community summaries for global, query-focused summarisation. PageIndex~\citep{pageindex} builds a table-of-contents tree per document and lets a language model search it. These methods build structure with a language model at indexing or query time. Our structure is the structure a research library already has (folders, bibliographic metadata, section headings), compiled deterministically, and our question is whether using it at query time is enough for evidence retrieval.
+
+\paragraph{Agentic retrieval.} Agentic RAG systems give the model retrieval tools and let it decide where to look~\citep{du2026arag,asai2024selfrag}. They are flexible but each navigation step costs a model call. Our method can be read as a pre-agentic step: it decides cheaply where and how deeply to read, so that an agent, if one is used, starts from a bounded evidence set.
+
+\paragraph{Scientific question answering.} PaperQA2~\citep{skarlinski2024paperqa2}, OpenScholar~\citep{asai2024openscholar} and SQuAI~\citep{squai2025} answer scientific questions over large paper collections with retrieval, reranking and citation. Work on evidence traceability~\citep{ren2025transparentrag} trains generators to tie claims to sources. These systems target open literature synthesis. We target a smaller and more structured setting and evaluate the retrieval stage in isolation. Multi-hop benchmarks such as MultiHop-RAG~\citep{tang2024multihoprag} motivate our multi-document questions, but they do not ask for specific section roles inside full-text papers.
+
+\section{Method}
+\label{sec:method}
+
+Figure~\ref{fig:overview} shows the pipeline. The library is compiled once into a catalog; at query time the question is split into clauses, and each clause is routed, assigned a section role and read locally before the per-clause results are merged into one ranked list.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.9\linewidth]{figures/fig_overview_v2.pdf}
+\caption{Overview. Offline, the library is compiled into a catalog (top). At query time (bottom), each clause of the question is routed to one paper with catalog cues, assigned the section role it asks for, and read locally inside that paper; dashed arrows mark catalog lookups. No language model is called at query time.}
+\label{fig:overview}
+\end{figure}
+
+\subsection{Library compilation}
+\label{sec:compile}
+Each PDF is parsed with \texttt{pypdf} into a document record, sections and chunks. The document record holds the title, arXiv identifier and aliases, authors, primary and secondary arXiv categories, publication year and a library path of the form \texttt{/paper\_library/arxiv/<category>/<year>/<slug>}. Sections carry their heading, and every chunk keeps its page range and a pointer to its source file and section, so that any retrieved text can be traced back to a span of the original PDF. Compilation is deterministic and runs once per library.
+
+\subsection{Document routing}
+Given a query $q$, the router scores every document $d$ in the catalog by a sum of cue matches: an IDF-weighted overlap between the content terms of $q$ and a term-to-document index; a bonus when a quoted phrase in $q$ occurs in the document's catalog text, with partial credit for partial overlap; a bonus when a library path in $q$ matches the document's path; bonuses for a matching category and year shelf, a matching arXiv identifier or title alias and a matching first author; and a small capped term-overlap score. The router returns the documents ranked by this score. No embedding model or language model is involved.
+
+\subsection{Clause parsing and allocation}
+Questions that ask about several papers are split into clauses, one per paper, using the enumeration in the question (``for the first paper \dots; for the second paper \dots''). Each clause is routed on its own, with a per-clause document budget of $\max(2, \min(4, \lceil 24 / c \rceil))$ for $c$ clauses, and searched with the hybrid mode of the open-source Semble index restricted to the chunks of its routed documents. The final top-$k$ list first gives every clause a quota of $\max(1, \min(5, \lfloor k/c \rfloor))$ chunks and then fills the remaining slots by a weighted reciprocal-rank combination of the clause rankings (weight 4) and a ranking for the whole question (weight 0.5), with a cap on chunks per document. Single-paper questions skip the split and use a budget of 24 documents.
+
+\subsection{Section-role inference and guarded local reading}
+Each clause is mapped to one of four section roles (introduction, method, results, conclusion) by a fixed list of patterns over the words of the clause (for example, ``method'' or ``approach'' maps to \emph{method}, ``experiments'' or ``evaluation'' to \emph{results}). For the routed document of a clause, a \emph{guard} reads the document locally before the ordinary search results are used: the document's chunks are reordered by a role score that rewards a section path naming the role, role-specific marker phrases, percentages for the results role and closing phrases for the conclusion role, and overlap with the clause, and that penalises metadata chunks. The original chunk order breaks ties. Guarded chunks are placed at the head of the result list, and the remaining slots are filled with the clause-allocated search results.
+
+\subsection{Confidence-based guard depth}
+How many routed documents the guard reads depends on the router's margin between its two best documents for the clause. If the margin is at least 8 or the score ratio is at least 1.18, the guard reads only the top document; if the margin is at most 2.5 it reads the top three; otherwise it reads two. The top document receives a budget of six chunks and backup documents receive two. Reading proceeds in passes: the first chunk of every guarded document, then deeper chunks of the primary documents, then deeper chunks of the backups.
+
+\subsection{Deeper role read}
+Method and results evidence often sits deeper in a PDF than introduction or conclusion evidence. The full method therefore raises the primary document's budget to $\max(6, \min(9, \lfloor k/c \rfloor - 1))$ chunks when the clause asks for a method or results role \emph{and} the route is confident (a margin of at least 8, a ratio of at least 1.10, or a single candidate). For single-query questions that contain a cross-document cue (``between'', ``both papers'', ``for each paper''), the top two routed documents are also guarded with a budget of two chunks. The candidate scope, that is the set of chunks the method may score, is unchanged by this step.
+
+\section{Benchmark}
+\label{sec:bench}
+
+\paragraph{Libraries.} We build two libraries from recent arXiv papers whose full-text PDFs are stored in the library together with their metadata.
+PaperLib-100 contains 100 papers split into 563 sections and 5875 chunks, and PaperLib-200 contains 200 papers, 1143 sections and 12004 chunks.
+Every chunk carries a page range and a source pointer.
+
+\paragraph{Questions and labels.} For each library we generate a question set automatically from the compiled chunks. An evidence label is a sentence from a PDF body section (introduction, method, results or conclusion) selected with role-marker rules, after filtering references, checklists and extraction noise; abstract sentences are never used. Each label keeps its source chunk, section, role and page range, and every label was checked to occur in its source chunk. Questions come in three types. \emph{Single-section} questions locate one paper from a library folder and title cues and ask for one evidence role. \emph{Metadata-navigation} questions locate the paper through category, year and author cues. \emph{Multi-section comparison} questions ask for one role in one paper and another role in a second paper.
+Each library has 100 questions (25 single-section, 30 metadata-navigation and 45 multi-section comparison) with 145 evidence groups in total.
+The labels are silver labels produced by rules, not human annotations.
+
+\paragraph{Metrics.} A question's evidence group is hit when one of its evidence terms occurs in a retrieved chunk after normalisation. Recall@20 (R@20) is the fraction of questions whose evidence groups are \emph{all} hit in the top 20 chunks; for multi-document questions this requires evidence from both papers. Group recall@20 (GR@20) is the fraction of evidence groups hit. We also report the candidate scope (the average number of chunks a method may score for a question) and the mean latency per question.
+
+\section{Experiments}
+\label{sec:exp}
+
+\subsection{Setup}
+The baseline is a flat hybrid retriever that fuses TF-IDF cosine and BM25 rankings over all chunks with reciprocal rank fusion. Our methods are \emph{Structured RAG} (routing, clause allocation, role-aware guard and confidence-based depth) and \emph{Structured RAG + deeper role read}, the full method. We also run two tree-structured baselines over the same compiled catalog and the same questions. The \emph{PageIndex-style} baseline builds a table-of-contents tree per paper from the compiled sections, ranks its nodes by title, path and text with BM25 and TF-IDF, and ranks the chunks of the best nodes. The \emph{RAPTOR-style} baseline ranks document and section summary nodes in the same way and expands the best ones to their chunks. Both are deterministic local reimplementations without a language model, not the official systems. All methods return $k=20$ chunks. All numbers in this paper are read from the original run outputs by one script, which also writes the tables (see the reproducibility statement).
+
+\subsection{Main result}
+\begin{table}[t]
+\centering
+\caption{Retrieval on the full-PDF benchmark (100 questions per library, $k=20$). R@20: all evidence groups of a question retrieved. GR@20: fraction of evidence groups retrieved. Cand.: average number of candidate chunks a method may score. The first block holds the baselines; the rows below it are the ablations of Section~\ref{sec:ablation} and the full method.}
+\label{tab:main}
+\small
+\input{table_main.tex}
+\end{table}
+
+Table~\ref{tab:main} shows the main result.
+The full method raises R@20 from 0.39 to 0.85 on PaperLib-100 and from 0.38 to 0.88 on PaperLib-200, and GR@20 from 0.485 to 0.905 and from 0.405 to 0.925, while scoring about a fifth and a tenth of the candidate chunks (1145 of 5875 and 1182 of 12004).
+Mean latency is 139 ms against 139 ms for the hybrid retriever on PaperLib-100 and 137 ms against 286 ms on PaperLib-200.
+The gain is largest on multi-document questions (Table~\ref{tab:qtype} in the appendix), which the flat retriever almost never answers completely because the chunks of one paper crowd out those of the other.
+On the 45 multi-section questions, the hybrid retriever retrieves the evidence of both papers for 0.09 and 0.04 of the questions, against 0.76 and 0.78 for the full method.
+Paired over questions, the full method completes 47 questions that the hybrid retriever misses and misses 1 that it completes on PaperLib-100, and completes 50 while missing 0 on PaperLib-200 (exact McNemar test, $p<0.001$ on both libraries).
+A paired bootstrap over questions puts the R@20 difference between 0.36 and 0.56 on PaperLib-100 and between 0.40 and 0.60 on PaperLib-200 (95\% intervals; resampling seed and count in the reproducibility statement).
+The two tree-structured baselines score far fewer candidate chunks (83 and 170 on PaperLib-100, 82 and 191 on PaperLib-200) but reach an R@20 of only 0.54 and 0.45 on PaperLib-100 and 0.50 and 0.43 on PaperLib-200.
+Paired over questions, the full method completes 32 and 43 questions that the PageIndex-style and RAPTOR-style baselines miss on PaperLib-100 while missing 1 and 3 that they complete, and 39 and 46 against 1 and 1 on PaperLib-200 (exact McNemar test, $p<0.001$ in all four comparisons).
+A document tree alone therefore does not recover the evidence; Section~\ref{sec:analysis} shows where these baselines fail.
+
+\subsection{Ablation}
+\label{sec:ablation}
+The second block of Table~\ref{tab:main} removes components one at a time. The first ablation is the structured method before clause and section-role parsing: it routes and guards, but treats a multi-paper question as a single fused query with no role.
+This variant reaches an R@20 of only 0.46 and 0.37 while scoring 1705 and 1752 candidate chunks.
+Its candidate scope is already far smaller than the flat retriever's, so scope reduction alone does not explain the gain (Figure~\ref{fig:scope}).
+Paired over questions, Structured RAG completes 37 and 45 questions that this variant misses while missing 1 and 0 that it completes (exact McNemar test, $p<0.001$ on both libraries). Restoring clause and role parsing but guarding a fixed single document per clause recovers most of the gap.
+It reaches an R@20 of 0.71 and 0.65.
+Choosing the guard depth from routing confidence raises R@20 to 0.82 on both libraries, and the deeper role read raises it to 0.85 and 0.88 by completing 3 and 6 more questions while losing none.
+Neither step changes the candidate scope.
+The deeper role read is the smallest step: its 3 extra questions on PaperLib-100 are not significant on their own (exact McNemar test, $p=0.25$), while its 6 on PaperLib-200 are ($p=0.031$).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_scope.pdf}
+\caption{Recall@20 against the mean number of candidate chunks a method may score (log scale). Circles: PaperLib-100; squares: PaperLib-200. The variant without clause and role parsing already has a small scope but low recall; the gain comes from parsing and reading, not from scope alone. Exact values are in Table~\ref{tab:main}.}
+\label{fig:scope}
+\end{figure}
+
+\subsection{Where the gain comes from}
+\label{sec:analysis}
+Figure~\ref{fig:breakdown} breaks recall down by question type and by the section role of each evidence group.
+The flat retriever is weakest on results evidence: on PaperLib-100 its group recall for that role is 0.225, against 0.900 for the full method.
+On PaperLib-200 the corresponding values are 0.244 and 0.927.
+Method evidence remains the hardest role for the full method, at 0.77 and 0.81.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_breakdown.pdf}
+\caption{Left: Recall@20 by question type. Right: group recall by the section role of the evidence. Exact values for the left panels are in Table~\ref{tab:qtype}.}
+\label{fig:breakdown}
+\end{figure}
+
+\paragraph{Routing and reading errors.} Routing is rarely the problem.
+For the full method, the first document guarded for a clause is the paper that holds the clause's evidence for 0.97 of the 145 clauses on PaperLib-100 and 0.98 of the 145 on PaperLib-200.
+Every evidence group the full method still misses (15 on PaperLib-100 and 13 on PaperLib-200) belongs to a paper that does appear in its top 20 chunks, so the remaining errors are reading errors inside the right paper rather than routing errors.
+For the hybrid retriever, by contrast, 7 and 23 missed groups come from papers that never reach its top 20 chunks.
+The tree-structured baselines usually reach the right paper but not the right section: on PaperLib-100, 50 and 59 of their missed groups belong to a paper in their top 20 chunks, against 7 and 12 that do not.
+
+\paragraph{A worked example.} One PaperLib-100 question asks for the method of a paper on companionable virtual agents (cs.HC) and the experimental results of a paper on NPU--CPU vector search (cs.IR), giving the folder, first author and title cues of each.
+The hybrid retriever fills 13 of its 20 slots with chunks from an unrelated paper on agent-readable paper formats, and only 4 slots go to the two target papers, none of them containing the requested evidence.
+The full method splits the question into two clauses, routes each with a wide margin over the second-best paper (40.7 and 51.7 points), reads one paper per clause with the deeper budget, and retrieves the method evidence at rank 1 and the results evidence at rank 14.
+
+\subsection{Transfer to evidence selection}
+Retrieval recall counts a hit when an evidence term appears anywhere in a retrieved chunk. A downstream answer needs a quotable sentence. We therefore run the same deterministic evidence selector on the retrieved chunks of each method and check whether the selected quotes map back to the labelled source span.
+With the same selector, source-span group recall rises from 0.497 for the hybrid retriever to 0.800 for the full method on PaperLib-100 and from 0.359 to 0.779 on PaperLib-200 (Table~\ref{tab:span} in the appendix).
+Structured RAG without the deeper read sits in between, at 0.586 and 0.538, so the deeper role read matters more for quotable evidence than for retrieval recall.
+
+\subsection{A second corpus}
+To test whether the method depends on the paper-only library, we evaluate it on a second corpus that mixes research papers with notes and other research material, each compiled with the same metadata and source-span structure.
+On its 40 questions, R@20 rises from 0.60 for the hybrid retriever to 1.00 for the full method, source-span group recall from 0.611 to 1.000, and the candidate scope shrinks from 2142 to 873 chunks.
+A perfect score on a small set mainly shows that the method does not break on material other than papers; it is not evidence that the method is perfect on such material.
+
+\subsection{Answer-level study}
+As a smaller, secondary study we pass the selected evidence of the full method on a stratified subset of PaperLib-200 (10 single-section, 10 metadata-navigation and 20 multi-document questions) to a citation-constrained answer writer, followed by a claim guard that keeps, rewrites or rejects each claim given only its cited quotes. Three language-model judges then rate whether each claim is supported by its quotes.
+The guard kept 30, rewrote 12 and rejected 18 of the 60 generated claims.
+The judges rated 0.79 of the 42 guarded claims as supported by their quotes, against 0.47 of the 60 claims before the guard, while the share of claims whose quote matched the requested section role rose only from 0.40 to 0.50.
+The guard thus trades coverage for fidelity: it removes weakly supported claims but does not fix claims that cite the wrong part of a paper.
+This study is small, uses language models as judges rather than human annotators, and should be read as a check that the retrieval gain does not collapse at the answer stage, not as evidence of answer correctness.
+
+\section{Limitations}
+\textbf{Silver labels.} Evidence labels are extracted by rules and checked only for provenance, not for whether they are the best answer to the question.
+\textbf{Development on the test set.} The section-role parsing and the deeper role read were developed while inspecting failures on these same questions. The numbers therefore measure how well the final method fits this benchmark, not how it would perform on unseen questions; a held-out question set is the most important missing experiment.
+\textbf{Question style.} The questions are generated from templates that state folders, title cues, authors and requested sections explicitly. They model a user who knows the library, and the router exploits exactly these cues. Free-form questions would be harder.
+\textbf{Scope.} The method is designed for bounded, organised libraries. We do not claim gains for open literature discovery over large unorganised collections, and RAPTOR and PageIndex are compared only through local reimplementations over our catalog, not in their official form with language-model summaries or tree search.
+\textbf{Answer layer.} The answer-level study uses 40 questions and language-model judges.
+
+\section{Conclusion}
+On bounded research libraries, the structure that a library already has is a strong retrieval signal. Splitting a question into per-paper clauses, routing each clause through the catalog, inferring the requested section role and reading the routed paper locally recovers far more body-section evidence than flat hybrid retrieval, from a much smaller candidate scope and without a language model at query time. The next steps are a held-out, human-checked question set and free-form questions.
+
+\section*{Reproducibility statement}
+The repository accompanying this paper contains the retrieval code, the question sets, the original run outputs and the script \url{repro/paper_numbers.py}, which reads the original run outputs and writes every number, table and data figure in this paper. It is available at \url{https://github.com/chutingyean/structured-rag-bounded-libraries}. Retrieval is deterministic; no random seed is involved at query time.
+The only random step in the analysis is the paired bootstrap, which uses 10000 resamples with seed 20261211.
+
+\section*{AI usage statement}
+Language models were used in three roles. (1) \emph{Inside the experiments}: GPT-5.4 writes the citation-constrained answers, GPT-5.5 acts as the claim guard, and GPT-5.5, GPT-5.4 and Gemini 3.1 Pro Preview act as judges in the answer-level study; no language model is used in the retrieval method or in the main results. (2) \emph{For organising and writing this paper}: Claude (Anthropic) read the project's experiment logs and source code, proposed the decomposition into main and secondary results, wrote the script that extracts every reported number from the original run outputs, and drafted the text. Each sentence that reports a number was linked to its source value in a research-record tool (Verital) before it was written. (3) \emph{For the code}: AI coding assistants implemented the retrieval code, the benchmark builders and the evaluation scripts under the author's supervision; the author set the research question, chose the designs to try, reviewed the code and the results of each run, and decided which changes to keep. The author is responsible for every claim in the paper.
+
+\section*{Public sharing}
+The author agrees to public sharing of this paper and its accompanying video.
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+\clearpage
+\appendix
+\section{Additional tables}
+Table~\ref{tab:qtype} gives the values behind the left panels of Figure~\ref{fig:breakdown}; Table~\ref{tab:span} gives the evidence-selection results of Section~\ref{sec:exp}.
+\begin{table}[!ht]
+\centering
+\caption{R@20 by question type ($k=20$).}
+\label{tab:qtype}
+\small
+\input{table_qtype.tex}
+\end{table}
+
+\begin{table}[!ht]
+\centering
+\caption{Source-span evidence selection on the full 100-question sets. Span GR: fraction of evidence groups whose labelled source span is covered by a selected quote. All groups: fraction of questions with every group covered.}
+\label{tab:span}
+\small
+\input{table_span.tex}
+\end{table}
+
+\end{document}

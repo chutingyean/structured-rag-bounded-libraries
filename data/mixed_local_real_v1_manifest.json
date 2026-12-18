@@ -1,0 +1,20 @@
+{
+  "benchmark": "mixed_local_real_v1",
+  "questions": 40,
+  "paper_only": 12,
+  "material_only": 14,
+  "cross_type": 14,
+  "evidence_groups": 54,
+  "paper_docs": 30,
+  "material_docs": 19,
+  "docs_with_candidates": 49,
+  "limitations": [
+    "Labels are deterministic silver evidence labels selected from real local documents.",
+    "Human audit is still required before claiming human-verified correctness."
+  ],
+  "created_at_unix": 1779297259,
+  "script": "src/build_mixed_local_real_qa.py",
+  "artifacts_dir": "artifacts_mixed_local_real_v1",
+  "out": "data\\mixed_local_real_v1_questions.jsonl",
+  "question_count_requested": 40
+}

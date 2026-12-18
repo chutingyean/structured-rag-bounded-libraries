@@ -1,0 +1,89 @@
+{
+ "question": "Using the full-PDF paper library, compare two papers with section-specific evidence. For the first paper, use `/paper_library/arxiv/cs-hc/2026/`, first author F. Qin, title cues `toward natural companionable virtual agents`, and retrieve one method/approach evidence sentence. For the second paper, use `/paper_library/arxiv/cs-ir/2026/`, first author F. He, title cues `ascend-rabitq heterogeneous npu-cpu acceleration billion-scale`, and retrieve one experiments/results evidence sentence. Do not answer from abstract-only evidence.",
+ "groups": [
+  [
+   "left:method:2605.15812v1:Toward Natural and Companionable Virtual Agents via Cross-Temporal Emo",
+   "c6a724ab218fe93d"
+  ],
+  [
+   "right:results:2605.16007v1:Ascend-RaBitQ: Heterogeneous NPU-CPU Acceleration of Billion-Scale Sim",
+   "f2e64cd2157f8b6b"
+  ]
+ ],
+ "hybrid_hits": [
+  false,
+  false
+ ],
+ "hybrid_top_docs": [
+  "f2e64cd2157f8b6b",
+  "f2e64cd2157f8b6b",
+  "f487f3994f2c9089",
+  "0ac1aa22a57477a9",
+  "f2e64cd2157f8b6b",
+  "0ac1aa22a57477a9",
+  "0ac1aa22a57477a9",
+  "f2e64cd2157f8b6b",
+  "0ac1aa22a57477a9",
+  "0ac1aa22a57477a9",
+  "0ac1aa22a57477a9",
+  "0ac1aa22a57477a9",
+  "0ac1aa22a57477a9",
+  "7b2efc73462114e6",
+  "0ac1aa22a57477a9",
+  "7b2efc73462114e6",
+  "0ac1aa22a57477a9",
+  "0ac1aa22a57477a9",
+  "0ac1aa22a57477a9",
+  "0ac1aa22a57477a9"
+ ],
+ "deeper_ranks": [
+  1,
+  14
+ ],
+ "deeper_clauses": [
+  {
+   "section_role": "method",
+   "guard_doc_ids": [
+    "c6a724ab218fe93d"
+   ],
+   "routing_confidence": {
+    "depth": 1,
+    "reason": "high_margin",
+    "top_score": 88.18689918960258,
+    "second_score": 47.53494380002631,
+    "margin": 40.65195538957627,
+    "ratio": 1.8552015031424898
+   },
+   "deeper_role_read": {
+    "enabled": true,
+    "role": "method",
+    "doc_id": "c6a724ab218fe93d",
+    "old_budget": 6,
+    "new_budget": 9,
+    "reason": "confident_hard_section_role"
+   }
+  },
+  {
+   "section_role": "results",
+   "guard_doc_ids": [
+    "f2e64cd2157f8b6b"
+   ],
+   "routing_confidence": {
+    "depth": 1,
+    "reason": "high_margin",
+    "top_score": 99.26287446906844,
+    "second_score": 47.568257970448116,
+    "margin": 51.69461649862032,
+    "ratio": 2.0867460509219344
+   },
+   "deeper_role_read": {
+    "enabled": true,
+    "role": "results",
+    "doc_id": "f2e64cd2157f8b6b",
+    "old_budget": 6,
+    "new_budget": 9,
+    "reason": "confident_hard_section_role"
+   }
+  }
+ ]
+}

@@ -1,0 +1,32 @@
+{
+  "hybrid": {
+    "rows": 100,
+    "groups": 145,
+    "source_span_group_recall": 0.496551724137931,
+    "source_span_all_groups_hit_rate": 0.39,
+    "silver_sentence_group_recall": 0.15172413793103448,
+    "silver_sentence_all_groups_hit_rate": 0.12,
+    "avg_quotes": 7.25,
+    "avg_claims": 1.45
+  },
+  "research_graph_deeper_role_read": {
+    "rows": 100,
+    "groups": 145,
+    "source_span_group_recall": 0.8,
+    "source_span_all_groups_hit_rate": 0.72,
+    "silver_sentence_group_recall": 0.4,
+    "silver_sentence_all_groups_hit_rate": 0.29,
+    "avg_quotes": 7.08,
+    "avg_claims": 1.45
+  },
+  "research_graph_structured_rag": {
+    "rows": 100,
+    "groups": 145,
+    "source_span_group_recall": 0.5862068965517241,
+    "source_span_all_groups_hit_rate": 0.48,
+    "silver_sentence_group_recall": 0.1793103448275862,
+    "silver_sentence_all_groups_hit_rate": 0.15,
+    "avg_quotes": 6.89,
+    "avg_claims": 1.45
+  }
+}

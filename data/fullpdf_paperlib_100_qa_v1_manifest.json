@@ -1,0 +1,42 @@
+{
+  "benchmark": "fullpdf_paperlib_qa_v1",
+  "created_at_unix": 1779270408,
+  "script": "src/build_fullpdf_qa_benchmark.py",
+  "artifacts_dir": "artifacts_fulltext_paperlib_100",
+  "out": "data\\fullpdf_paperlib_100_qa_v1_questions.jsonl",
+  "question_count_requested": 100,
+  "questions": 100,
+  "single_doc": 25,
+  "multi_doc": 45,
+  "metadata": 30,
+  "evidence_groups": 145,
+  "role_doc_counts": {
+    "introduction": 92,
+    "method": 98,
+    "results": 99,
+    "conclusion": 92
+  },
+  "question_role_counts": {
+    "introduction": 33,
+    "method": 43,
+    "results": 40,
+    "conclusion": 29
+  },
+  "candidate_doc_counts": {
+    "introduction": 92,
+    "method": 98,
+    "results": 99,
+    "conclusion": 92
+  },
+  "candidate_counts": {
+    "introduction": 360,
+    "method": 451,
+    "results": 490,
+    "conclusion": 370
+  },
+  "provenance": {
+    "label_source": "PDF-derived chunks.parquet",
+    "selection": "deterministic role-marker sentence extraction",
+    "abstract_only": false
+  }
+}

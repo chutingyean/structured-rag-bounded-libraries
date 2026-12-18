@@ -1,0 +1,35 @@
+{
+  "rows": 60,
+  "models": [
+    "gpt-5.5",
+    "gpt-5.4",
+    "gemini:gemini-3.1-pro-preview"
+  ],
+  "failures": 0,
+  "status": "valid",
+  "claim_supported_rate": 0.4666666666666667,
+  "quote_relevant_rate": 0.4666666666666667,
+  "section_role_match_rate": 0.4,
+  "avg_confidence": 0.49189333333333335,
+  "avg_claim_agreement": 0.750025,
+  "by_query_type": {
+    "fullpdf_single_section": {
+      "rows": 10,
+      "claim_supported_rate": 0.5,
+      "quote_relevant_rate": 0.5,
+      "section_role_match_rate": 0.5
+    },
+    "fullpdf_metadata_section_navigation": {
+      "rows": 10,
+      "claim_supported_rate": 0.5,
+      "quote_relevant_rate": 0.5,
+      "section_role_match_rate": 0.4
+    },
+    "fullpdf_multi_section_comparison": {
+      "rows": 40,
+      "claim_supported_rate": 0.45,
+      "quote_relevant_rate": 0.45,
+      "section_role_match_rate": 0.375
+    }
+  }
+}

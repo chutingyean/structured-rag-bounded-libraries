@@ -1,0 +1,10 @@
+{
+  "source_artifacts_dir": "artifacts_hard_paperlib_200",
+  "out_dir": "artifacts_fulltext_paperlib_200",
+  "requested_count": 200,
+  "documents": 200,
+  "sections": 1143,
+  "chunks": 12004,
+  "failures": [],
+  "build_seconds": 329.648
+}
