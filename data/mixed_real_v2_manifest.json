@@ -1,0 +1,26 @@
+{
+  "benchmark": "mixed_real_v2",
+  "questions": 60,
+  "doc_type_counts": {
+    "pdf_fulltext": 30,
+    "meeting_transcript": 12,
+    "interview_transcript": 10,
+    "lab_doc": 9
+  },
+  "query_type_counts": {
+    "mixed_real_v2_paper_only": 6,
+    "mixed_real_v2_meeting_transcript_only": 6,
+    "mixed_real_v2_interview_transcript_only": 6,
+    "mixed_real_v2_lab_doc_only": 6,
+    "mixed_real_v2_cross_type": 36
+  },
+  "evidence_groups": 96,
+  "limitations": [
+    "Evidence labels are deterministic silver labels from public real documents.",
+    "This is not human-annotated answer correctness."
+  ],
+  "created_at_unix": 1779423429,
+  "script": "src/build_mixed_real_v2_qa.py",
+  "artifacts_dir": "artifacts_mixed_real_v2",
+  "out": "data\\mixed_real_v2_questions.jsonl"
+}

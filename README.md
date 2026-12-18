@@ -12,7 +12,7 @@ The compiled paper is [`paper/main.pdf`](paper/main.pdf); its LaTeX source is in
 | `repro/paper_numbers.py` | Reads the run outputs and writes **every number, table and data figure** in the paper |
 | `repro/out/` | Its output: `paper_numbers.json`, `table_*.tex`, `figures/fig_scope.pdf`, `figures/fig_breakdown.pdf` |
 | `runs/` | The original per-question run outputs the paper reports (chunk text removed, everything else kept) |
-| `data/` | The question sets with their silver evidence labels (PaperLib-100, PaperLib-200, mixed corpus, answer subset) |
+| `data/` | The question sets with their silver evidence labels (PaperLib-100, PaperLib-200, two mixed corpora, answer subset) |
 | `library/` | The library definitions: arXiv metadata of the 100 / 200 papers, PDF URLs and SHA-256 hashes |
 | `AI_USAGE_REFLECTION.md` | How AI tools were used, where they helped and where they fell short |
 | `src/` | Retrieval code, library compiler, benchmark builder, evaluation and evidence-selection scripts |

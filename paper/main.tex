@@ -29,7 +29,7 @@ National Central University\\
 \begin{abstract}
 Researchers often query a bounded library: the one or two hundred papers collected for a project. Questions over such a library name specific papers (by folder, title cues, author or year) and ask for a specific kind of evidence, such as the method of one paper and the results of another. Flat retrieval-augmented generation scores every chunk of every paper against the whole question and ignores both kinds of structure. We compile the library into a catalog of documents, sections and source spans, and retrieve in three steps: route each clause of the question to its paper with catalog cues, infer the section role it asks for, and read that paper locally in role order, with a read depth set by routing confidence.
 On two libraries of 100 and 200 arXiv papers, the full method raises Recall@20 from 0.39 to 0.85 and from 0.38 to 0.88 over a flat hybrid retriever, while the number of candidate chunks it may score falls from 5875 to 1145 and from 12004 to 1182.
-It also completes far more questions than local PageIndex-style and RAPTOR-style tree retrievers built over the same catalog. An ablation shows that most of the gain comes from parsing the question into per-paper clauses with explicit section roles, not from shrinking the search scope alone. The gain carries over to source-span evidence selection and to a second corpus that mixes papers with notes. All retrieval steps are deterministic and use no language model at query time. The benchmark labels are automatically extracted silver labels, and the method was developed on the same questions it is evaluated on; we discuss both limitations.
+It also completes far more questions than local PageIndex-style and RAPTOR-style tree retrievers built over the same catalog. An ablation shows that most of the gain comes from parsing the question into per-paper clauses with explicit section roles, not from shrinking the search scope alone. The gain carries over to source-span evidence selection and to two further corpora that mix papers with notes or with meeting and interview transcripts. When the same questions are run on libraries of 400 to 1999 papers, Recall@20 stays between 0.87 and 0.89 while latency rises to about one second per question. All retrieval steps are deterministic and use no language model at query time. The benchmark labels are automatically extracted silver labels, and the method was developed on the same questions it is evaluated on; we discuss both limitations.
 \end{abstract}
 
 \section{Introduction}
@@ -44,7 +44,7 @@ Our research question is narrow: \emph{on a bounded library of full-text PDFs, d
 \begin{itemize}
   \item a deterministic structured retrieval method for bounded research libraries, built from catalog routing, clause parsing, section-role inference and confidence-gated local reading (Section~\ref{sec:method});
   \item a full-PDF benchmark on two libraries of 100 and 200 arXiv papers whose evidence labels come from PDF body sections rather than abstracts (Section~\ref{sec:bench});
-  \item an evaluation with paired tests over questions, an ablation that separates the components, an error analysis that separates routing from reading errors, a transfer test to source-span evidence selection and to a mixed corpus, and a smaller answer-level study (Section~\ref{sec:exp}).
+  \item an evaluation with paired tests over questions, an ablation that separates the components, an error analysis that separates routing from reading errors, a transfer test to source-span evidence selection and to two mixed corpora, a library-size test from 400 to 1999 papers, and a smaller answer-level study (Section~\ref{sec:exp}).
 \end{itemize}
 
 \section{Related Work}
@@ -174,10 +174,28 @@ Retrieval recall counts a hit when an evidence term appears anywhere in a retrie
 With the same selector, source-span group recall rises from 0.497 for the hybrid retriever to 0.800 for the full method on PaperLib-100 and from 0.359 to 0.779 on PaperLib-200 (Table~\ref{tab:span} in the appendix).
 Structured RAG without the deeper read sits in between, at 0.586 and 0.538, so the deeper role read matters more for quotable evidence than for retrieval recall.
 
-\subsection{A second corpus}
+\subsection{Other corpora}
 To test whether the method depends on the paper-only library, we evaluate it on a second corpus that mixes research papers with notes and other research material, each compiled with the same metadata and source-span structure.
 On its 40 questions, R@20 rises from 0.60 for the hybrid retriever to 1.00 for the full method, source-span group recall from 0.611 to 1.000, and the candidate scope shrinks from 2142 to 873 chunks.
-A perfect score on a small set mainly shows that the method does not break on material other than papers; it is not evidence that the method is perfect on such material.
+A third corpus replaces the notes with public material of other kinds: 30 papers, 12 meeting transcripts, 10 interview transcripts and 10 laboratory documents, 62 documents and 2377 chunks in all.
+Of its 60 questions, 36 need evidence from two documents of different kinds.
+R@20 is 0.1833 for BM25, 0.2167 for the hybrid retriever and 1.00 for the full method, and group recall is 0.32, 0.35 and 1.00.
+Perfect scores on small sets mainly show that the method does not break on material other than papers; they are not evidence that the method is perfect on such material.
+
+\subsection{Library size}
+\begin{table}[t]
+\centering
+\caption{Library size. The 100- and 200-paper rows are those of Table~\ref{tab:main}; from 400 papers on, the libraries add further arXiv papers to PaperLib-200 and reuse its 100 questions. The 1020- to 1999-paper libraries were built incrementally from the 1000-paper library. R@20, GR@20 and latency (mean per question) are for the full method; Hybrid R@20 is given where the hybrid retriever was run.}
+\label{tab:scale}
+\small
+\input{table_scale.tex}
+\end{table}
+To test whether the method holds up as the library grows, we run the same 100 PaperLib-200 questions on larger full-PDF libraries of 400, 999, 1499 and 1999 arXiv papers that contain the PaperLib-200 papers plus further papers compiled the same way (Table~\ref{tab:scale}).
+R@20 of the full method stays between 0.87 and 0.89 from 400 to 1999 papers, while the hybrid retriever reaches only 0.38 at 400 papers and 0.34 at 999 papers.
+In the largest library, R@20 is 0.96 for single-section, 0.97 for metadata-navigation and 0.80 for multi-document questions, so the remaining weakness is still the allocation of evidence across papers rather than library size.
+Latency is the first limit to appear: the full method averages 201 ms per question at 400 papers, 626 ms at 999 papers and 996 ms at 1999 papers, and multi-document questions average 1688 ms at 1999 papers.
+The libraries of 1020 to 1999 papers were built by adding papers to the 1000-paper library, of which 999 papers were downloaded, so the 999- and 1020-paper rows differ in build as well as in size.
+Because these are the questions the method was developed on, this test measures robustness to added distractor papers, not performance on unseen questions.
 
 \subsection{Answer-level study}
 As a smaller, secondary study we pass the selected evidence of the full method on a stratified subset of PaperLib-200 (10 single-section, 10 metadata-navigation and 20 multi-document questions) to a citation-constrained answer writer, followed by a claim guard that keeps, rewrites or rejects each claim given only its cited quotes. Three language-model judges then rate whether each claim is supported by its quotes.
@@ -191,10 +209,11 @@ This study is small, uses language models as judges rather than human annotators
 \textbf{Development on the test set.} The section-role parsing and the deeper role read were developed while inspecting failures on these same questions. The numbers therefore measure how well the final method fits this benchmark, not how it would perform on unseen questions; a held-out question set is the most important missing experiment.
 \textbf{Question style.} The questions are generated from templates that state folders, title cues, authors and requested sections explicitly. They model a user who knows the library, and the router exploits exactly these cues. Free-form questions would be harder.
 \textbf{Scope.} The method is designed for bounded, organised libraries. We do not claim gains for open literature discovery over large unorganised collections, and RAPTOR and PageIndex are compared only through local reimplementations over our catalog, not in their official form with language-model summaries or tree search.
+\textbf{Latency.} The prototype is not optimised for speed: in the largest library we tested, a question takes about one second on average and a multi-document question longer (Table~\ref{tab:scale}), so larger libraries would need a production index.
 \textbf{Answer layer.} The answer-level study uses 40 questions and language-model judges.
 
 \section{Conclusion}
-On bounded research libraries, the structure that a library already has is a strong retrieval signal. Splitting a question into per-paper clauses, routing each clause through the catalog, inferring the requested section role and reading the routed paper locally recovers far more body-section evidence than flat hybrid retrieval, from a much smaller candidate scope and without a language model at query time. The next steps are a held-out, human-checked question set and free-form questions.
+On bounded research libraries, the structure that a library already has is a strong retrieval signal. Splitting a question into per-paper clauses, routing each clause through the catalog, inferring the requested section role and reading the routed paper locally recovers far more body-section evidence than flat hybrid retrieval, from a much smaller candidate scope and without a language model at query time. Recall stays stable on libraries of 400 to 1999 papers; latency, not recall, is the first limit of the current prototype. The next steps are a held-out, human-checked question set and free-form questions.
 
 \section*{Reproducibility statement}
 The repository accompanying this paper contains the retrieval code, the question sets, the original run outputs and the script \url{repro/paper_numbers.py}, which reads the original run outputs and writes every number, table and data figure in this paper. It is available at \url{https://github.com/chutingyean/structured-rag-bounded-libraries}. Retrieval is deterministic; no random seed is involved at query time.

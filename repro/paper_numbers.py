@@ -139,6 +139,49 @@ def collect(root: Path) -> dict[str, float]:
         n[f"mixed.{key}.span_group_recall"] = round(mspan[method]["source_span_group_recall"], 4)
         n[f"mixed.{key}.span_all_groups"] = round(mspan[method]["source_span_all_groups_hit_rate"], 4)
 
+    # Library-size test: the PaperLib-200 questions over larger full-PDF libraries (EXPERIMENT_LOG 109, 113, 114).
+    x = root / "results_final_xdocfix"
+    sizes = {r["corpus"]: r for r in read_csv(x / "real_fullpdf_accuracy_boundary.csv")}
+    scale_runs = {
+        100: ("Full-PDF PaperLib-100", root / "results_fullpdf_paperlib_100_qa_v1_deeper_role_xdocfix_topk20"),
+        200: ("Full-PDF PaperLib-200", root / "results_fullpdf_paperlib_200_qa_v1_deeper_role_xdocfix_topk20"),
+        400: ("Full-PDF PaperLib-400", x / "fullpdf_paperlib_400_scaling_topk20"),
+        1000: ("Full-PDF PaperLib-1000", x / "fullpdf_paperlib_1000_scaling_topk20"),
+        1020: ("Full-PDF PaperLib-1020 incremental", x / "paperlib1020_real_full100_accuracy_topk20"),
+        1500: ("Full-PDF PaperLib-1500 incremental", x / "paperlib1500_real_full100_accuracy_topk20"),
+        2000: ("Full-PDF PaperLib-2000 incremental", x / "paperlib2000_real_full100_accuracy_topk20"),
+    }
+    for tier, (corpus, d) in scale_runs.items():
+        n[f"scale{tier}.lib.docs"] = int(sizes[corpus]["docs"])
+        n[f"scale{tier}.lib.chunks"] = int(sizes[corpus]["chunks"])
+        summ = d / "retrieval_summary.csv"
+        for key, method in (("deeper", "research_graph_deeper_role_read"), ("hybrid", "hybrid")):
+            if not any(r["method"] == method for r in read_csv(summ)):
+                continue  # hybrid was not run on the incremental 1020-2000 libraries
+            row = summary_row(summ, method)
+            for short in ("recall", "group_recall", "latency_ms"):
+                n[f"scale{tier}.{key}.{short}"] = round(float(row[SUMMARY_FIELDS[short]]), 4)
+    q2000 = per_question(x / "paperlib2000_real_full100_accuracy_topk20/retrieval_metrics.csv", "research_graph_deeper_role_read")
+    for qtype, short in QTYPES.items():
+        rows = [r for r in q2000.values() if r["query_type"] == qtype]
+        n[f"scale2000.deeper.{short}_recall"] = round(sum(float(r["recall_at_k"]) for r in rows) / len(rows), 4)
+        n[f"scale2000.deeper.{short}_latency_ms"] = round(sum(float(r["latency_ms"]) for r in rows) / len(rows), 1)
+
+    # Third corpus: papers + meeting/interview transcripts + lab documents (EXPERIMENT_LOG 108).
+    m2 = json.loads((root / "artifacts_mixed_real_v2/mixed_real_v2_manifest.json").read_text())
+    for k in ("documents", "sections", "chunks"):
+        n[f"mixed2.corpus.{k}"] = m2[k]
+    for k, v in m2["doc_type_counts"].items():
+        n[f"mixed2.corpus.{k}"] = v
+    q2 = json.loads((root / "data/mixed_real_v2_manifest.json").read_text())
+    n["mixed2.bench.cross_type"] = q2["query_type_counts"]["mixed_real_v2_cross_type"]
+    n["mixed2.bench.evidence_groups"] = q2["evidence_groups"]
+    for key, method in (("bm25", "bm25"), ("hybrid", "hybrid"), ("deeper", "research_graph_deeper_role_read")):
+        row = summary_row(x / "mixed_real_v2_main_topk20/retrieval_summary.csv", method)
+        n["mixed2.bench.questions"] = int(row["questions"])
+        for short, col in SUMMARY_FIELDS.items():
+            n[f"mixed2.{key}.{short}"] = round(float(row[col]), 4)
+
     ans = root / "results_fullpdf_convergence_final/confidence_gated_dynamic_answer_packing_v3"
     guard = json.loads((ans / "citation_id_selector_v2_claim_guard_gpt55/claim_guard_summary.json").read_text())
     for k in ("rows", "original_claims", "final_claims", "kept", "rewritten", "rejected"):
@@ -407,6 +450,23 @@ def latex_tables(n: dict[str, float]) -> str:
             cells += [f"{n[f'pl{lib}.{key}.span_group_recall']:.3f}", f2(n[f"pl{lib}.{key}.span_all_groups"])]
         out.append(f"{label} & " + " & ".join(cells) + " \\\\")
     out += ["\\bottomrule", "\\end{tabular}", ""]
+
+    out += [
+        "% Table: library size (PaperLib-200 questions over larger libraries from 400 papers on)",
+        "\\begin{tabular}{rrrrrr}",
+        "\\toprule",
+        "Papers & Chunks & Hybrid R@20 & R@20 & GR@20 & Latency (ms) \\\\",
+        "\\midrule",
+    ]
+    for tier in (100, 200, 400, 1000, 1020, 1500, 2000):
+        hyb = n.get(f"scale{tier}.hybrid.recall", n.get(f"pl{tier}.hybrid.recall"))
+        out.append(" & ".join([
+            f"{n[f'scale{tier}.lib.docs']:,}", f"{n[f'scale{tier}.lib.chunks']:,}",
+            f2(hyb) if hyb is not None else "--",
+            f2(n[f"scale{tier}.deeper.recall"]), f"{n[f'scale{tier}.deeper.group_recall']:.3f}",
+            f"{n[f'scale{tier}.deeper.latency_ms']:.0f}",
+        ]) + " \\\\")
+    out += ["\\bottomrule", "\\end{tabular}", ""]
     return "\n".join(out)
 
 
@@ -416,6 +476,8 @@ def self_check(n: dict[str, float]) -> None:
     assert n["pl100.structured.recall"] == 0.82 and n["pl200.structured.recall"] == 0.82
     assert n["pl100.deeper.recall"] == 0.85 and n["pl200.deeper.recall"] == 0.88
     assert n["pl100.bench.questions"] == 100 and n["pl200.bench.evidence_groups"] == 145
+    assert n["scale2000.deeper.recall"] == 0.89 and n["scale2000.lib.docs"] == 1999  # EXPERIMENT_LOG 114
+    assert n["mixed2.deeper.recall"] == 1.0 and n["mixed2.corpus.documents"] == 62  # EXPERIMENT_LOG 108
 
 
 def main() -> None:
@@ -442,7 +504,7 @@ def main() -> None:
     for arm, fields in arms.items():
         (args.out / "arms" / f"{arm}.json").write_text(json.dumps(fields, indent=1, sort_keys=True))
     parts = latex_tables(n).split("% Table: ")[1:]
-    for name, body in zip(("table_main", "table_qtype", "table_span"), parts):
+    for name, body in zip(("table_main", "table_qtype", "table_span", "table_scale"), parts):
         (args.out / f"{name}.tex").write_text("% Table: " + body)
     (args.out / "example_trace.json").write_text(json.dumps(example, indent=1))
     print(f"{len(n)} numbers -> {args.out / 'paper_numbers.json'}")

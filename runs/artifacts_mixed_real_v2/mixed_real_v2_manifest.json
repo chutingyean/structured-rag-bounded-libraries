@@ -1,0 +1,31 @@
+{
+  "benchmark": "mixed_real_v2",
+  "created_at_unix": 1779423344,
+  "script": "src/build_mixed_real_v2_corpus.py",
+  "source_artifacts_dir": "artifacts_fulltext_paperlib_100",
+  "out_dir": "artifacts_mixed_real_v2",
+  "documents": 62,
+  "sections": 283,
+  "chunks": 2377,
+  "section_summaries": 283,
+  "doc_type_counts": {
+    "pdf_fulltext": 30,
+    "meeting_transcript": 12,
+    "interview_transcript": 10,
+    "lab_doc": 10
+  },
+  "source_licenses": {
+    "paper": "original paper source license; local benchmark reuse",
+    "meetingbank": "CC BY-NC-SA 4.0 according to HuggingFace dataset card",
+    "datastorre_interview": "CC BY 4.0",
+    "figshare_interview": "CC BY 4.0 via Figshare article metadata",
+    "figshare_lab": "CC BY 4.0 via Figshare article metadata",
+    "openwetware": "CC BY-SA 3.0 or later / GFDL according to OpenWetWare copyrights page"
+  },
+  "build_seconds": 67.557,
+  "limitations": [
+    "This is a real public mixed corpus, but QA labels are deterministic silver labels.",
+    "MeetingBank is non-commercial/share-alike; use as a research benchmark source, not a product fixture.",
+    "OpenWetWare is share-alike; redistribution of derived text should preserve license obligations."
+  ]
+}

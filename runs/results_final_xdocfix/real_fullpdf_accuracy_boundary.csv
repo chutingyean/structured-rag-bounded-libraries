@@ -1,0 +1,8 @@
+corpus,docs,chunks,questions,method,recall_at_20,group_recall,mrr,latency_ms,source
+Full-PDF PaperLib-100,100,5875,100,research_graph_deeper_role_read,0.85,0.905,0.477,138.9,prior real full-PDF scaling run
+Full-PDF PaperLib-200,200,12004,100,research_graph_deeper_role_read,0.88,0.925,0.463,137.3,prior real full-PDF scaling run
+Full-PDF PaperLib-400,400,23831,100,research_graph_deeper_role_read,0.87,0.915,0.456,200.9,prior real full-PDF scaling run
+Full-PDF PaperLib-1000,999,61091,100,research_graph_deeper_role_read,0.87,0.915,0.441,495.1,prior real full-PDF scaling run
+Full-PDF PaperLib-1020 incremental,1020,62105,100,research_graph_deeper_role_read,0.89,0.93,0.44358848912525384,245.26,new real full-PDF 1020 full100 run
+Full-PDF PaperLib-1500 incremental,1499,91218,100,research_graph_deeper_role_read,0.89,0.93,0.44747506986477575,656.64,new real full-PDF 1500 full100 run
+Full-PDF PaperLib-2000 incremental,1999,121552,100,research_graph_deeper_role_read,0.89,0.93,0.44824653451124036,996.48,new real full-PDF 2000 full100 run
